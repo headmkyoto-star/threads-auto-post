@@ -426,7 +426,40 @@ def publish_thread(creation_id):
         return {"error": body, "status_code": r.status_code}
     return body
 
+# === 投稿する曜日・時間（管理画面のボタンで切替 / config/schedule.json） ===
+# days は 0=日 1=月 2=火 3=水 4=木 5=金 6=土。slots は 7,10,13,17,21 のうちオンの時間。
+# cron-job.org は今までどおり 7・10・13・17・21時に呼ぶ。オフの曜日・時間はここで何もせず終わる
+SCHEDULE_CONFIG_PATH = "config/schedule.json"
+ALL_SLOTS = [7, 10, 13, 17, 21]
+
+
+def check_schedule_or_exit():
+    if os.environ.get("FORCE_POST", "").lower() == "true":
+        print("🔧 手動実行（force）のため曜日・時間の判定をスキップして投稿します")
+        return
+    try:
+        with open(SCHEDULE_CONFIG_PATH, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception:
+        print("📅 schedule.json なし → 全曜日・全時間で投稿")
+        return
+    jst = datetime.datetime.utcnow() + datetime.timedelta(hours=9)
+    wd = (jst.weekday() + 1) % 7
+    mins = jst.hour * 60 + jst.minute
+    slot = min(ALL_SLOTS, key=lambda h: abs(mins - h * 60))
+    days = cfg.get("days")
+    slots = cfg.get("slots")
+    if isinstance(days, list) and wd not in [int(d) for d in days]:
+        print(f"😴 {jst.date()}（{'日月火水木金土'[wd]}）は管理画面でオフの曜日なので投稿お休み")
+        exit(0)
+    if isinstance(slots, list) and slot not in [int(s) for s in slots]:
+        print(f"😴 {slot}時の投稿は管理画面でオフなのでお休み（今 {jst.strftime('%H:%M')}）")
+        exit(0)
+    print(f"📅 {'日月火水木金土'[wd]}曜 {slot}時の投稿（オンの時間: {slots}）")
+
+
 if __name__ == "__main__":
+    check_schedule_or_exit()
     post_text = generate_post()
     post_text = post_text.replace("「", "").replace("」", "")
     post_text = normalize_linebreaks(post_text)

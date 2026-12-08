@@ -2,6 +2,11 @@ name: Threads Auto Post
 
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'オフの曜日・時間でも投稿する（手動テスト用）'
+        type: boolean
+        default: false
 
 jobs:
   post:
@@ -16,6 +21,7 @@ jobs:
       - name: Run post script with retry
         env:
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          FORCE_POST: ${{ inputs.force }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONUTF8: "1"
